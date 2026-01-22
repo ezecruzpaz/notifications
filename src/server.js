@@ -20,8 +20,7 @@ const PORT = 3000;  // ← ¡Cambiado!
 
 // CORS: restringe SOLO a tu frontend real
 const allowedOrigins = [
-  'https://notificaciones-coral.vercel.app',
-  'https://notificaciones-git-*.vercel.app',
+  'https://vista-notificaciones.onrender.com',
   'http://localhost:3000',
   'http://localhost:5173',
   'http://192.168.190.202:5173'
