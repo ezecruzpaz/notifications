@@ -16,18 +16,19 @@ const __dirname = path.dirname(__filename);
 const app = express();
 
 // Puerto dinámico: SIEMPRE usa process.env.PORT (Render lo requiere)
-const PORT = process.env.PORT || 10000;  // fallback solo para local
+const PORT = 3000;  // ← ¡Cambiado!
 
-// CORS: restringe SOLO a tu frontend real (cambia el origin por tu dominio Vercel exacto)
+// CORS: restringe SOLO a tu frontend real
 const allowedOrigins = [
-  'https://notificaciones-coral.vercel.app',           // ← tu dominio principal de Vercel
-  'https://notificaciones-git-*.vercel.app',            // para branches/previews (opcional, usa wildcard si Vercel lo soporta)
-  'http://localhost:3000',                              // para pruebas locales
-  'http://127.0.0.1:3000'
+  'https://notificaciones-coral.vercel.app',
+  'https://notificaciones-git-*.vercel.app',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://192.168.190.202:5173'
 ];
+
 app.use(cors({
   origin: function (origin, callback) {
-    // Permite requests sin origin (ej: Postman) o si está en la lista
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
@@ -41,18 +42,16 @@ app.use(cors({
 
 app.use(express.json());
 
-// NO sirvas static aquí en producción (frontend está en Vercel separado)
-// app.use(express.static(path.join(__dirname, '../frontend')));  ← comenta o elimina esta línea
-
-// Almacenamiento en memoria de usuarios conectados (funciona bien en Render free, pero recuerda: sin estado persistente entre restarts)
+// Almacenamiento en memoria
 const connectedUsers = new Map(); // username -> WebSocket connection
+const pendingNotifications = new Map(); // username -> array de notificaciones
 
-// Servidor HTTP (Render maneja HTTPS externamente)
-const server = app.listen(PORT, '0.0.0.0', () => {  // bind a 0.0.0.0 obligatorio en Render
-  console.log(`✅ Servidor corriendo en puerto ${PORT} (Render asignado)`);
+// Servidor HTTP
+const server = app.listen(PORT, '0.0.0.0', () => {
+  console.log(`✅ Servidor corriendo en puerto ${PORT}`);
 });
 
-// WebSocket Server (usa el mismo server HTTP)
+// WebSocket Server
 const wss = new WebSocketServer({ server });
 
 wss.on('connection', (ws) => {
@@ -66,6 +65,18 @@ wss.on('connection', (ws) => {
         connectedUsers.set(data.username, ws);
         ws.username = data.username;
         console.log(`👤 Usuario conectado: ${data.username}`);
+        
+        // 👇 ENVIAR NOTIFICACIONES PENDIENTES
+        const pending = pendingNotifications.get(data.username) || [];
+        for (const notif of pending) {
+          ws.send(JSON.stringify({
+            type: 'notification',
+            notification: notif
+          }));
+          console.log(`📤 Notificación pendiente enviada a: ${data.username}`);
+        }
+        // Limpiar pendientes (opcional: comenta si quieres mantener historial)
+        pendingNotifications.delete(data.username);
         
         ws.send(JSON.stringify({
           type: 'registered',
@@ -93,11 +104,12 @@ wss.on('connection', (ws) => {
   });
 });
 
-// Función para enviar notificación (sin cambios mayores)
+// Función mejorada para enviar notificaciones
 async function sendNotificationToUser(username, notification) {
   const wsConnection = connectedUsers.get(username);
   let sentViaWebSocket = false;
   
+  // 1. Enviar por WebSocket si está conectado
   if (wsConnection && wsConnection.readyState === WebSocket.OPEN) {
     wsConnection.send(JSON.stringify({
       type: 'notification',
@@ -106,8 +118,17 @@ async function sendNotificationToUser(username, notification) {
     sentViaWebSocket = true;
     console.log(`📱 Notificación WS enviada a: ${username}`);
   }
-  
-  // Siempre intenta push (para navegador cerrado)
+
+  // 2. Si NO está conectado, guardar como pendiente
+  if (!sentViaWebSocket) {
+    if (!pendingNotifications.has(username)) {
+      pendingNotifications.set(username, []);
+    }
+    pendingNotifications.get(username).push(notification);
+    console.log(`📥 Notificación guardada como pendiente para: ${username}`);
+  }
+
+  // 3. Intentar Web Push (si hay suscripciones)
   const subscriptions = await getAllSubscriptions();
   const userSubs = subscriptions.filter(sub => sub.username === username);
   
@@ -122,13 +143,13 @@ async function sendNotificationToUser(username, notification) {
       }
     }
   }
-  
+
   if (!sentViaWebSocket && userSubs.length === 0) {
     console.log(`⚠️ Usuario ${username} no conectado ni suscrito a push`);
   }
 }
 
-// Endpoints API (sin cambios mayores)
+// Endpoints API
 app.post('/api/subscribe', async (req, res) => {
   try {
     const { username, subscription } = req.body;
@@ -184,9 +205,12 @@ app.get('/api/health', (req, res) => {
   res.json({ 
     status: 'ok',
     connectedUsers: connectedUsers.size,
+    pendingNotifications: Array.from(pendingNotifications.entries()).map(([user, notifs]) => ({
+      user,
+      count: notifs.length
+    })),
     timestamp: new Date().toISOString()
   });
 });
 
-// Export para posibles usos (opcional)
 export default app;
