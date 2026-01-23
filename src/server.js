@@ -47,14 +47,14 @@ const pendingNotifications = new Map(); // username -> array de notificaciones
 
 // Servidor HTTP
 const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`✅ Servidor corriendo en puerto ${PORT}`);
+ // console.log(`✅ Servidor corriendo en puerto ${PORT}`);
 });
 
 // WebSocket Server
 const wss = new WebSocketServer({ server });
 
 wss.on('connection', (ws) => {
-  console.log('🔌 Nueva conexión WebSocket');
+ // console.log('🔌 Nueva conexión WebSocket');
   
   ws.on('message', (message) => {
     try {
@@ -63,7 +63,7 @@ wss.on('connection', (ws) => {
       if (data.type === 'register') {
         connectedUsers.set(data.username, ws);
         ws.username = data.username;
-        console.log(`👤 Usuario conectado: ${data.username}`);
+        //console.log(`👤 Usuario conectado: ${data.username}`);
         
         // 👇 ENVIAR NOTIFICACIONES PENDIENTES
         const pending = pendingNotifications.get(data.username) || [];
@@ -72,7 +72,7 @@ wss.on('connection', (ws) => {
             type: 'notification',
             notification: notif
           }));
-          console.log(`📤 Notificación pendiente enviada a: ${data.username}`);
+          //console.log(`📤 Notificación pendiente enviada a: ${data.username}`);
         }
         // Limpiar pendientes (opcional: comenta si quieres mantener historial)
         pendingNotifications.delete(data.username);
@@ -91,14 +91,14 @@ wss.on('connection', (ws) => {
         });
       }
     } catch (error) {
-      console.error('❌ Error procesando mensaje WS:', error);
+      //console.error('❌ Error procesando mensaje WS:', error);
     }
   });
   
   ws.on('close', () => {
     if (ws.username) {
       connectedUsers.delete(ws.username);
-      console.log(`👋 Usuario desconectado: ${ws.username}`);
+      //console.log(`👋 Usuario desconectado: ${ws.username}`);
     }
   });
 });
@@ -134,9 +134,9 @@ async function sendNotificationToUser(username, notification) {
   for (const sub of userSubs) {
     try {
       await sendPushNotification(sub.subscription, notification);
-      console.log(`🔔 Push enviado a: ${username}`);
+      //console.log(`🔔 Push enviado a: ${username}`);
     } catch (error) {
-      console.error(`❌ Error push a ${username}:`, error.message);
+      //console.error(`❌ Error push a ${username}:`, error.message);
       if (error.statusCode === 410 || error.statusCode === 404) {
         await removeSubscription(sub.subscription.endpoint);
       }
@@ -144,7 +144,7 @@ async function sendNotificationToUser(username, notification) {
   }
 
   if (!sentViaWebSocket && userSubs.length === 0) {
-    console.log(`⚠️ Usuario ${username} no conectado ni suscrito a push`);
+    //console.log(`⚠️ Usuario ${username} no conectado ni suscrito a push`);
   }
 }
 
@@ -157,11 +157,11 @@ app.post('/api/subscribe', async (req, res) => {
     }
     
     const id = await saveSubscription(username, subscription);
-    console.log(`✅ Suscripción guardada para: ${username}`);
+    //console.log(`✅ Suscripción guardada para: ${username}`);
     
     res.json({ success: true, id });
   } catch (error) {
-    console.error('❌ Error guardando suscripción:', error);
+    //console.error('❌ Error guardando suscripción:', error);
     res.status(500).json({ error: error.message });
   }
 });

@@ -63,9 +63,7 @@ async function saveSubscriptionsToFile(subscriptions) {
   }
 }
 
-// ────────────────────────────────────────────────
 // Funciones exportadas
-// ────────────────────────────────────────────────
 
 export async function saveSubscription(username, subscription) {
   try {
@@ -99,10 +97,10 @@ export async function saveSubscription(username, subscription) {
     subscriptions.push(newSubscription);
     await saveSubscriptionsToFile(subscriptions);
 
-    console.log(`✅ Nueva suscripción guardada para ${username}`);
+    //console.log(`✅ Nueva suscripción guardada para ${username}`);
     return newSubscription.id;
   } catch (error) {
-    console.error('Error en saveSubscription:', error);
+    //console.error('Error en saveSubscription:', error);
     throw error;
   }
 }
@@ -120,9 +118,9 @@ export async function removeSubscription(endpoint) {
     }
 
     await saveSubscriptionsToFile(filtered);
-    console.log(`🗑 Suscripción eliminada: ${endpoint.substring(0, 50)}...`);
+    //console.log(`🗑 Suscripción eliminada: ${endpoint.substring(0, 50)}...`);
   } catch (error) {
-    console.error('Error en removeSubscription:', error);
+    //console.error('Error en removeSubscription:', error);
     throw error;
   }
 }
@@ -133,14 +131,14 @@ export async function removeSubscriptionById(id) {
     const filtered = subscriptions.filter(sub => sub.id !== id);
 
     if (filtered.length === subscriptions.length) {
-      console.log(`No se encontró suscripción con id: ${id}`);
+      //console.log(`No se encontró suscripción con id: ${id}`);
       return;
     }
 
     await saveSubscriptionsToFile(filtered);
-    console.log(`🗑 Suscripción eliminada por ID: ${id}`);
+    //console.log(`🗑 Suscripción eliminada por ID: ${id}`);
   } catch (error) {
-    console.error('Error en removeSubscriptionById:', error);
+    //console.error('Error en removeSubscriptionById:', error);
     throw error;
   }
 }
@@ -155,7 +153,7 @@ export async function sendPushNotification(subscription, payload) {
     await webpush.sendNotification(subscription, payloadString);
     return { success: true };
   } catch (error) {
-    console.error('Error enviando push:', error.message || error);
+    //console.error('Error enviando push:', error.message || error);
 
     if (error.statusCode === 410 || error.statusCode === 404) {
       error.expired = true;
@@ -173,5 +171,5 @@ export function getPublicVapidKey() {
 
 // Inicialización automática al importar el módulo
 initializeFile().catch(err => {
-  console.error('Error inicializando archivo de suscripciones:', err);
+  //console.error('Error inicializando archivo de suscripciones:', err);
 });
