@@ -1,12 +1,10 @@
-// src/services/pushService.js
-
-import 'dotenv/config';               // Carga .env automáticamente
+import 'dotenv/config';             
 import webpush from 'web-push';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-// ────────────────────────────────────────────────
+
 // Configuración desde .env (obligatorio)
 const VAPID_PUBLIC_KEY  = process.env.VAPID_PUBLIC_KEY;
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
@@ -24,7 +22,7 @@ webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
 
-// Ruta absoluta al archivo de suscripciones (desde src/services/ → ../../data/)
+// Ruta absoluta al archivo de suscripciones (desde src/services/  ../../data/)
 const SUBSCRIPTIONS_FILE = path.join(__dirname, '..', '..', 'data', 'subscriptions.json');
 
 // Inicializar archivo si no existe
@@ -96,11 +94,8 @@ export async function saveSubscription(username, subscription) {
 
     subscriptions.push(newSubscription);
     await saveSubscriptionsToFile(subscriptions);
-
-    //console.log(`✅ Nueva suscripción guardada para ${username}`);
     return newSubscription.id;
   } catch (error) {
-    //console.error('Error en saveSubscription:', error);
     throw error;
   }
 }
@@ -113,14 +108,11 @@ export async function removeSubscription(endpoint) {
     );
 
     if (filtered.length === subscriptions.length) {
-      console.log(`No se encontró suscripción con endpoint: ${endpoint.substring(0, 50)}...`);
       return;
     }
 
     await saveSubscriptionsToFile(filtered);
-    //console.log(`🗑 Suscripción eliminada: ${endpoint.substring(0, 50)}...`);
   } catch (error) {
-    //console.error('Error en removeSubscription:', error);
     throw error;
   }
 }
@@ -131,14 +123,11 @@ export async function removeSubscriptionById(id) {
     const filtered = subscriptions.filter(sub => sub.id !== id);
 
     if (filtered.length === subscriptions.length) {
-      //console.log(`No se encontró suscripción con id: ${id}`);
       return;
     }
 
     await saveSubscriptionsToFile(filtered);
-    //console.log(`🗑 Suscripción eliminada por ID: ${id}`);
   } catch (error) {
-    //console.error('Error en removeSubscriptionById:', error);
     throw error;
   }
 }
@@ -153,12 +142,9 @@ export async function sendPushNotification(subscription, payload) {
     await webpush.sendNotification(subscription, payloadString);
     return { success: true };
   } catch (error) {
-    //console.error('Error enviando push:', error.message || error);
 
     if (error.statusCode === 410 || error.statusCode === 404) {
       error.expired = true;
-      // Aquí podrías llamar automáticamente a removeSubscription(subscription.endpoint)
-      // pero mejor manejarlo desde el caller (server.js)
     }
 
     throw error;
@@ -171,5 +157,4 @@ export function getPublicVapidKey() {
 
 // Inicialización automática al importar el módulo
 initializeFile().catch(err => {
-  //console.error('Error inicializando archivo de suscripciones:', err);
 });

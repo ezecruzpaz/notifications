@@ -16,7 +16,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 
 // Puerto dinámico: SIEMPRE usa process.env.PORT (Render lo requiere)
-const PORT = 3000;  // ← ¡Cambiado!
+const PORT = 3000; 
 
 // CORS: restringe SOLO a tu frontend real
 const allowedOrigins = [
@@ -42,20 +42,17 @@ app.use(cors({
 app.use(express.json());
 
 // Almacenamiento en memoria
-const connectedUsers = new Map(); // username -> WebSocket connection
-const pendingNotifications = new Map(); // username -> array de notificaciones
+const connectedUsers = new Map();
+const pendingNotifications = new Map();
 
 // Servidor HTTP
 const server = app.listen(PORT, '0.0.0.0', () => {
- // console.log(`✅ Servidor corriendo en puerto ${PORT}`);
 });
 
 // WebSocket Server
 const wss = new WebSocketServer({ server });
 
-wss.on('connection', (ws) => {
- // console.log('🔌 Nueva conexión WebSocket');
-  
+wss.on('connection', (ws) => {  
   ws.on('message', (message) => {
     try {
       const data = JSON.parse(message.toString());
@@ -63,7 +60,6 @@ wss.on('connection', (ws) => {
       if (data.type === 'register') {
         connectedUsers.set(data.username, ws);
         ws.username = data.username;
-        //console.log(`👤 Usuario conectado: ${data.username}`);
         
         // 👇 ENVIAR NOTIFICACIONES PENDIENTES
         const pending = pendingNotifications.get(data.username) || [];
@@ -72,9 +68,7 @@ wss.on('connection', (ws) => {
             type: 'notification',
             notification: notif
           }));
-          //console.log(`📤 Notificación pendiente enviada a: ${data.username}`);
         }
-        // Limpiar pendientes (opcional: comenta si quieres mantener historial)
         pendingNotifications.delete(data.username);
         
         ws.send(JSON.stringify({
@@ -91,63 +85,52 @@ wss.on('connection', (ws) => {
         });
       }
     } catch (error) {
-      //console.error('❌ Error procesando mensaje WS:', error);
     }
   });
   
   ws.on('close', () => {
     if (ws.username) {
       connectedUsers.delete(ws.username);
-      //console.log(`👋 Usuario desconectado: ${ws.username}`);
     }
   });
 });
 
-// Función mejorada para enviar notificaciones
 async function sendNotificationToUser(username, notification) {
   const wsConnection = connectedUsers.get(username);
-  let sentViaWebSocket = false;
   
-  // 1. Enviar por WebSocket si está conectado
+  // PRIORIDAD 1: WebSocket (si está conectado)
   if (wsConnection && wsConnection.readyState === WebSocket.OPEN) {
     wsConnection.send(JSON.stringify({
       type: 'notification',
       notification: notification
     }));
-    sentViaWebSocket = true;
-    console.log(`📱 Notificación WS enviada a: ${username}`);
+    return; 
   }
 
-  // 2. Si NO está conectado, guardar como pendiente
-  if (!sentViaWebSocket) {
-    if (!pendingNotifications.has(username)) {
-      pendingNotifications.set(username, []);
-    }
-    pendingNotifications.get(username).push(notification);
-    console.log(`📥 Notificación guardada como pendiente para: ${username}`);
-  }
-
-  // 3. Intentar Web Push (si hay suscripciones)
+  // PRIORIDAD 2: Web Push (si está desconectado)
   const subscriptions = await getAllSubscriptions();
   const userSubs = subscriptions.filter(sub => sub.username === username);
   
+  let pushSent = false;
   for (const sub of userSubs) {
     try {
       await sendPushNotification(sub.subscription, notification);
-      //console.log(`🔔 Push enviado a: ${username}`);
+      pushSent = true;
     } catch (error) {
-      //console.error(`❌ Error push a ${username}:`, error.message);
       if (error.statusCode === 410 || error.statusCode === 404) {
         await removeSubscription(sub.subscription.endpoint);
       }
     }
   }
 
-  if (!sentViaWebSocket && userSubs.length === 0) {
-    //console.log(`⚠️ Usuario ${username} no conectado ni suscrito a push`);
+  // PRIORIDAD 3: Guardar como pendiente (si no se entregó por ningún canal)
+  if (!pushSent) {
+    if (!pendingNotifications.has(username)) {
+      pendingNotifications.set(username, []);
+    }
+    pendingNotifications.get(username).push(notification);
   }
 }
-
 // Endpoints API
 app.post('/api/subscribe', async (req, res) => {
   try {
@@ -155,13 +138,9 @@ app.post('/api/subscribe', async (req, res) => {
     if (!username || !subscription) {
       return res.status(400).json({ error: 'Username y subscription requeridos' });
     }
-    
     const id = await saveSubscription(username, subscription);
-    //console.log(`✅ Suscripción guardada para: ${username}`);
-    
     res.json({ success: true, id });
   } catch (error) {
-    //console.error('❌ Error guardando suscripción:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -186,7 +165,7 @@ app.post('/api/simulate-task', async (req, res) => {
     const notification = {
       title: taskTitle || '📋 Nueva tarea asignada',
       body: taskDescription || 'Se te ha asignado una nueva tarea',
-      data: { url: '/tareas', taskId: Date.now(), timestamp: new Date().toISOString() }
+      data: { url: 'https://vista-notificaciones.onrender.com', taskId: Date.now(), timestamp: new Date().toISOString() }
     };
     
     await sendNotificationToUser(targetUser, notification);
